@@ -49,9 +49,12 @@ early development: one game runs so far, and compatibility with others varies.
   (`DARNER_PC_FSR=1`) with FSR frame generation (`DARNER_FSR_FRAMEGEN=1`);
   this routes the game's upscale dispatch through the PC SDK and supplies its
   depth and motion-vector inputs to the AMD frame-generation swap chain.
-- FSR 3 needs AMD's FidelityFX DLLs (`amd_fidelityfx_loader_dx12.dll` and
-  `amd_fidelityfx_framegeneration_dx12.dll`, about 30 MB). They are AMD's and
-  not part of this program. On a card without DLSS frame generation (or with
+- AMD's FidelityFX SDK files are required: the loader, frame-generation DLL,
+  and (for the AMD-only PC route) the upscaler DLL
+  (`amd_fidelityfx_loader_dx12.dll`, `amd_fidelityfx_framegeneration_dx12.dll`,
+  and `amd_fidelityfx_upscaler_dx12.dll`). They are AMD's and not part of this
+  program; the download script checks the two tested hashes and verifies the
+  upscaler's Authenticode signature. On a card without DLSS frame generation (or with
   FSR 3 chosen in F1) the first start of `darner.exe` asks once whether to
   download them from AMD's own GitHub (the FidelityFX SDK);
   `darner.exe get-fsr` does it later, and `Get-AMD-FSR.cmd` does it for the
@@ -1392,7 +1395,7 @@ For logs and tests:
 | --- | --- | --- | --- | --- |
 | `DARNER_CACHE_DIR` | a folder path | %LOCALAPPDATA%\darner\cache (or the cache folder under DARNER_HOME) | Where translated shaders, pipelines and the patched game images are kept. Move it to another drive if C: is full (DARNER_HOME moves everything at once). F1, TOOLS, SHADER CACHE FOLDER picks one on any fixed drive (kept in %LOCALAPPDATA%\darnerolders.txt); the next start moves the cache there. A variable set in Windows wins over F1's pick. With a folder named here, shaders of an older version are not deleted and the first-start preload runs only when its pipelines are missing. | None. |
 | `DARNER_DATA_DIR` | a folder path | %LOCALAPPDATA%\darner\data (or DARNER_HOME\data) | Where your game saves are kept. Set it to keep saves on another drive. Set it as a Windows environment variable. | None. |
-| `DARNER_FIDELITYFX_DIR` | a folder path | found automatically: %LOCALAPPDATA%\darner\amd-fidelityfx (where darner get-fsr puts them), or a fidelityfx folder beside darner.exe | The folder with AMD's FidelityFX files used for FSR 3 (and experimental FSR 4) frame generation. Only needed if you keep those files somewhere else; without them darner.exe offers once to download them (about 30 MB). | None. |
+| `DARNER_FIDELITYFX_DIR` | a folder path | found automatically: %LOCALAPPDATA%\darner\amd-fidelityfx (where darner get-fsr puts them), or a fidelityfx folder beside darner.exe | The folder with AMD's signed FidelityFX loader, upscaler and frame-generation DLLs. Needed for FSR frame generation and the PC FSR upscaler. | None. |
 | `DARNER_GAME_DIR` | a folder path | not set | The folder of your own copy of the game, for Play-Darner.cmd and the developer tools (which otherwise read it from darner.toml). | None. |
 | `DARNER_HOME` | a folder path | %LOCALAPPDATA%\darner | The folder for everything of ours: settings, logs, shader caches, saves and downloads. Useful when C: is full (e.g. setx DARNER_HOME D:\darner). F1, TOOLS, DARNER FOLDER picks one too: the next start copies settings, saves and downloads there (the old folder is kept) and moves the shader cache. A variable set in Windows wins over F1's pick. Set it as a Windows environment variable, not in the settings file, which lives in this folder. | None. |
 | `DARNER_SHADER_CACHE_DAYS` | a number of days | off (not set: nothing removed) | Removes translated shaders not used for that many days from the shader cache. A cache kept across many versions reached 2.7 GB. | Saves disk space; removed shaders are built again if needed. |
