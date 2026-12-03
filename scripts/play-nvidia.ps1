@@ -43,12 +43,10 @@ param(
     [switch]$FrameGenReady,
     # (The default now; still taken.)
     [switch]$NoFrameGenReady,
-    # Which frame generation: auto (DLSS Frame Generation where it runs, else AMD's FSR 3), dlss, or fsr (FSR 3
-    # even on an RTX 40/50; 2X only). FSR 3 needs AMD's FidelityFX DLLs (DARNER_FIDELITYFX_DIR, else
-    # amd-sdk\FidelityFX\bin here, where Get-AMD-FSR.cmd puts them) and DLSS for the upscaling, on either console.
-    # fsr4 (experimental, as `darner play --fg-type fsr4`): AMD's PC upscaler in place of DLSS (FSR 4 on RDNA 4,
-    # DARNER_PC_FSR), its scene at -Dlss's size (quality where -Dlss is off), and with -FrameGen FSR 4 frame
-    # generation (DARNER_FSR_FRAMEGEN=4, 2X). Same DLLs.
+    # Which frame generation: auto (DLSS Frame Generation where it runs, else AMD's FSR 3), dlss, or fsr
+    # (AMD's PC FidelityFX upscaler, FSR 3.1 on RDNA 3 and FSR 4 on RDNA 4, plus FSR 3 frame generation).
+    # fsr4 is kept as an explicit experimental alias for the RDNA 4 FSR 4 provider. Both AMD modes use the
+    # signed FidelityFX DLLs in amd-sdk\FidelityFX\bin and do not require NVIDIA DLSS.
     [ValidateSet('auto', 'dlss', 'fsr', 'fsr4')][string]$FgType = 'auto',
     # Frames begin every 1/Fps s whatever the title asks (it asks 1/30). 1000, the default: no cap, a frame
     # begins as soon as the last is done. 30: the title's own rate.
@@ -222,25 +220,22 @@ $fx = if ($env:DARNER_FIDELITYFX_DIR) { $env:DARNER_FIDELITYFX_DIR } else {
 }
 if (-not $fx) { $fx = Join-Path $repo 'amd-sdk\FidelityFX\bin' }
 if (Test-Path -LiteralPath $fx) { $fx = (Resolve-Path -LiteralPath $fx).ProviderPath }
-# -FgType fsr4: AMD's PC upscaler takes the title's upscalings, as `darner play --fg-type fsr4` sets it up
-# (play.rs). Its scene at -Dlss's size, quality where that is off: with frame generation and no mode named the
-# layer keeps the scene at the output's size, which on an RX 9070 XT (2026-11-29) rendered 2560x1440 with
-# nothing upscaled and fell from about 22 to 3 fps once a save was loaded.
-if ($FgType -eq 'fsr4') {
+# AMD PC FidelityFX upscaling supplies the depth and motion-vector inputs used by AMD frame generation.
+# On RDNA 3 the signed SDK selects FSR 3.1; on RDNA 4 it can select FSR 4. Use a quality default when -Dlss
+# is off, rather than leaving the PC upscaler at output resolution (which can collapse performance).
+if ($FgType -in 'fsr', 'fsr4') {
     $settings.DARNER_PC_FSR = '1'; $settings.DARNER_FIDELITYFX_DIR = $fx
     $settings.DARNER_DLSS_MODE = if ($Dlss -eq 'off') { 'quality' } else { $Dlss }
     if (-not (Test-Path (Join-Path $fx 'amd_fidelityfx_upscaler_dx12.dll'))) {
-        Write-Host "No AMD FSR files in ${fx}: Get-AMD-FSR.cmd in the repository's folder fetches them from AMD (about"
-        Write-Host '30 MB, once). Without them the title upscales on its own.'
+        Write-Host "No AMD FSR upscaler in ${fx}: run Get-AMD-FSR.cmd in the repository folder."
     }
 }
 # AMD FSR 3 frame generation: made ready as DLSS Frame Generation is (on, or ready and off for the F1 menu).
 # auto: the layer uses it only where DLSS Frame Generation does not run; fsr: DLSS Frame Generation is not asked;
 # fsr4: FSR 4 frame generation on AMD's PC upscaler, without DLSS.
 if ($FgType -ne 'dlss' -and ($FrameGen -or ($FrameGenReady -and -not $NoFrameGenReady))) {
-    # Asked whatever is here: the layer checks the files and the card, and the start's notice (on the picture for
-    # its first 30 s, and in this window) says what runs and why not. Without DLSS it stays off, on either
-    # console: it needs DLSS for the upscaling.
+    # Asked whatever is here: the layer checks the AMD SDK, selected PC upscaler and adapter. The start's
+    # notice (on the picture for its first 30 s, and in this window) says what runs and why not.
     $settings.DARNER_FSR_FRAMEGEN = if ($FgType -eq 'fsr4') { '4' } else { '1' }; $settings.DARNER_FIDELITYFX_DIR = $fx
     if (-not (Test-Path (Join-Path $fx 'amd_fidelityfx_framegeneration_dx12.dll'))) {
         Write-Host "No AMD FSR 3 files in ${fx}: Get-AMD-FSR.cmd in the repository's folder fetches them from AMD (about"
