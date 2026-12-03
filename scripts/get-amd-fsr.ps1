@@ -2,8 +2,8 @@
 # GPUOpen-LibrariesAndSDKs/FidelityFX-SDK) into a fidelityfx folder: by default amd-sdk\FidelityFX\bin here
 # (git-ignored), where scripts\play-nvidia.ps1 looks for them; the PC upscaler is needed for AMD-only FSR; `darner get-fsr` names one under
 # %LOCALAPPDATA%\darner. They are AMD's, under AMD's licence (saved beside them: read it); this repository does
-# not carry them, so each person gets them from AMD directly. Each file is checked against the SHA-256 of the
-# copy this fork was tested with, and the game loads them only with AMD's valid signature.
+# not carry them, so each person gets them from AMD directly. The frame-generation DLLs are checked against
+# tested SHA-256 hashes; the PC upscaler is checked for a valid Authenticode signature.
 param(
     [string]$Tag = 'v2.4.0',
     [string]$To = ''
