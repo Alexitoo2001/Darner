@@ -36,7 +36,7 @@ early development: one game runs so far, and compatibility with others varies.
 | --- | --- | --- |
 | GeForce RTX 40 and RTX 50 | **DLSS frame generation** | 2x on RTX 40; more than 2x (up to 6x) needs an RTX 50 |
 | GeForce RTX 20 and RTX 30 | **AMD FSR 3 frame generation**, or **DLSS multi frame generation (MFG) through the [MFG Unlocker](https://github.com/dashdogy/MFG-Unlocker) mod** (F1, MFG UNLOCKER; see [below](#mfg-unlocker)) | FSR 3: **2x at most**. MFG Unlocker: a third-party mod, not made or supported by NVIDIA or by this fork; NVIDIA itself offers DLSS frame generation only on RTX 40 and later. DLSS upscaling works on these cards either way, so the Series X profile is fine |
-| Other cards (no DLSS) | **None** | FSR 3 frame generation needs DLSS upscaling on, on both consoles |
+| AMD Radeon cards with a compatible FidelityFX provider | **AMD FSR upscaling + FSR 3 frame generation** (2x); FSR 4 frame generation is experimental and requires supported hardware/driver | Uses the PC FidelityFX upscaler rather than DLSS. Enable `DARNER_PC_FSR=1` with `DARNER_FSR_FRAMEGEN=1`; FSR 4 frame generation (`=4`) is limited to hardware exposing AMD's 4.x providers. |
 
 - **At every start the game tells you** which one your card runs, and why
   not if it can't, at the top of the picture for the first 30 seconds (and
@@ -44,8 +44,11 @@ early development: one game runs so far, and compatibility with others varies.
 - **F1 menu, FRAME GEN TYPE**: AUTO (DLSS where the card has it, else FSR 3),
   DLSS, or FSR 3 (also on an RTX 40/50, if you prefer it). FRAME GENERATION
   switches it off or on.
-- FSR 3 needs DLSS upscaling on, on both consoles (so does a Series S picture
-  other than 1280x720; with DLSS off the start says what was turned off).
+- The legacy FSR 3 path uses the title's own upscaler and therefore needs DLSS
+  upscaling for this game. On AMD-only systems, use the PC FidelityFX route
+  (`DARNER_PC_FSR=1`) with FSR frame generation (`DARNER_FSR_FRAMEGEN=1`);
+  this routes the game's upscale dispatch through the PC SDK and supplies its
+  depth and motion-vector inputs to the AMD frame-generation swap chain.
 - FSR 3 needs AMD's FidelityFX DLLs (`amd_fidelityfx_loader_dx12.dll` and
   `amd_fidelityfx_framegeneration_dx12.dll`, about 30 MB). They are AMD's and
   not part of this program. On a card without DLSS frame generation (or with
@@ -572,7 +575,7 @@ for tests; they don't change how the game plays.
 | `DARNER_NATIVE_SIZE` | WxH, e.g. 3440x1440 (1280-7680 by 720-4320, multiples of 8) | 2560x1440 | *Advanced.* The output size of the 1440p picture (Series X, RESOLUTION 2560X1440 or 1080P TO 1440P). On Series S with DLSS, 3840x2160 (F1 PICTURE SIZE 3840X2160, experimental) draws a 1280x720 scene (ultra performance) and gives the game the Series X's render-target heap and scene pool (see DARNER_RT_HEAP_MB). Sizes wider than 2560 can break the picture past 2560 columns (a seam, ghosting), so change it only to test. The game starts only with 1440 lines, or more lines in exact 16:9 (3840x2160): a wider shape with more lines is held to 1440 (3840x1600 becomes 3456x1440). | Larger sizes are slower and use more VRAM. |
 | `DARNER_NATIVE_WIDE` | 1 = on | off (not set) | *Advanced.* The 1440p picture takes the main monitor's shape (e.g. 3440x1440 on 21:9, 5120x1440 on 32:9) instead of 2560x1440. Off by default because wider pictures broke past 2560 columns (a seam, a ghosted half-head). | Wider pictures are slower and use more VRAM. |
 | `DARNER_PARTICLE_KNEE` | a number from 0.0001 to 1 | off (not set) | *Advanced.* Tones down the brightest highlights of one small-particle (dust) material above this level, keeping their colour. An experiment for over-bright particles. Changing it makes the shaders build again, so expect stutters until they are rebuilt. | Not measured. |
-| `DARNER_PC_FSR` | 1 = on | off (not set) | *Advanced.* AMD's PC FidelityFX upscaler does the game's upscaling, at the quality size, in place of DLSS. darner.exe sets it when FRAME GEN TYPE is FSR 4 (experimental). Also in F1: FRAME GENERATION > FRAME GEN TYPE. | Not measured. |
+| `DARNER_PC_FSR` | 1 = on | off (not set) | *Advanced.* AMD's PC FidelityFX upscaler does the game's upscaling, at the selected quality size, in place of DLSS. Required for AMD-only FSR frame generation; also set by the experimental FSR 4 menu path. | Not measured. |
 | `DARNER_RENDER_1080P` | 1 = on | set by darner.exe when RESOLUTION is 1920x1080 to 2560x1440; off otherwise | *Advanced.* Series X draws at 1920x1080 and shows a 2560x1440 picture. With DLSS on it is ignored: the DLSS mode sets the drawing size. darner.exe sets it from the F1 RESOLUTION row. Also in F1: PICTURE > RESOLUTION. | Faster: 1440p draws about 1.8 times the pixels of 1080p. |
 | `DARNER_SAMPLE_MASK` | 0 = off | on (not set) | *Advanced.* Draws that use the console's sample mask drop the pixels it leaves out, as on the console. 0 draws them all. | Not measured. |
 | `DARNER_STREAMLINE_PRESENT` | 1 = on | off (not set) | *Advanced.* With DLSS and no frame generation, the swap chain goes through Streamline so it sees every present. | Not measured. |
@@ -602,7 +605,7 @@ For logs and tests:
 | `DARNER_FRAMEGEN_REARM` | a number of presents; 0 = never | 90 | *Advanced.* If frame generation shows only one frame per game frame this many presents in a row while more are asked for, it is switched off and on again (about 5 seconds). | Not measured. |
 | `DARNER_FRAMEGEN_SNAPSHOT` | 1 = on | off (not set) | *Advanced.* With DLSS frame generation: depth and motion are copied as DLSS saw them, before another game pass can reuse those textures. | Not measured. |
 | `DARNER_FRAMEGEN_X` | 0 (ready but off), 2 to 6 | not set (frame generation off); 2 when frame generation is on without it | *Advanced.* How many frames are shown for each frame the game makes. darner.exe sets it from the F1 FRAME GENERATION row; more than 2x needs an RTX 50 (or a mod), and the card's own limit applies. Also in F1: FRAME GENERATION > FRAME GENERATION. | Higher shows more frames; the game itself does not run faster. |
-| `DARNER_FSR_FRAMEGEN` | 1 = FSR 3, 4 = FSR 4 (experimental) | off (not set) | *Advanced.* AMD FSR frame generation, for cards without DLSS frame generation. darner.exe sets it from FRAME GEN TYPE when frame generation is on or ready and DLSS upscaling is on (not DLAA); with AUTO it runs only where DLSS frame generation does not. FSR 3 is 2x only. Also in F1: FRAME GENERATION > FRAME GEN TYPE. | Raises the shown frame rate, not the game's own; uses some GPU time and VRAM. |
+| `DARNER_FSR_FRAMEGEN` | 1 = FSR 3, 4 = FSR 4 (experimental) | off (not set) | *Advanced.* AMD frame generation. With `DARNER_PC_FSR=1`, FSR 3 can run without NVIDIA DLSS; the game's PC FidelityFX upscale dispatch supplies depth and motion vectors. FSR 4 frame generation is experimental and uses AMD's 4.x providers where supported. FSR 3 is 2x only. | Raises the shown frame rate, not the game's own; uses some GPU time and VRAM. |
 | `DARNER_FSR_STREAMLINE_PRESENT` | 1 = on | off (not set) | *Advanced.* With FSR 3 frame generation and DLSS ready: FSR's display swap chain is made through Streamline, so Streamline sees the shown frames. | Not measured. |
 | `DARNER_MOVIE_GATE_SCENE` | 0, 1 (0 = off) | 1 (on) | *Advanced.* With DARNER_MOVIE_GATE on, frame generation is not paused while the 3D scene is being drawn, so a TV or looping screen in the world does not switch it off for the whole session. 0 pauses for any video. | None. |
 

@@ -426,8 +426,11 @@ pub fn run(
         && !available.dlss
         && std::env::var("DARNER_PC_FSR").as_deref() == Ok("1")
         && darner_hle::modules::fidelityfx::init_pc(&asked.fidelityfx_dir);
-    let pc_fg4 = pc_fsr && asked.fsr_framegen
-        && darner_hle::streamline::enable_host_fsr4(&asked.fidelityfx_dir);
+    // The host upscaler records the depth and motion-vector inputs that FSR
+    // frame generation consumes. Load its presentation backend only after
+    // the PC upscaler passed preflight, and do not require NVIDIA Streamline.
+    let pc_fg = pc_fsr && asked.fsr_framegen
+        && darner_hle::streamline::enable_host_fsr_framegen(&asked.fidelityfx_dir);
     // `DARNER_FSR_PATH=1`: the title's FidelityFX path at DARNER_DLSS_MODE's
     // scale with its own FidelityFX upscaling (no Streamline): DLSS's
     // comparison (Series S only: see `upscaler_mode`).
@@ -449,7 +452,12 @@ pub fn run(
         asked.mode,
     );
     if pc_fsr {
-        println!("upscaling      PC FidelityFX; experimental FSR 4 frame generation {}", if pc_fg4 { "requested" } else { "off" });
+        println!(
+            "upscaling      PC FidelityFX; AMD {} frame generation",
+            if pc_fg {
+                if darner_hle::streamline::fsr4_requested() { "FSR 4 (experimental) requested" } else { "FSR 3 requested" }
+            } else if asked.fsr_framegen { "frame generation unavailable" } else { "frame generation off" }
+        );
     }
     if let Some(why) = changed {
         println!("upscaling      {why}");

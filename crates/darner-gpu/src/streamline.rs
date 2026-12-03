@@ -1226,8 +1226,14 @@ pub fn fsr4_requested() -> bool {
 
 /// Prepares the AMD presentation path after the host FidelityFX upscaler
 /// has been validated on the selected device.
+/// Enables AMD frame generation alongside the PC FidelityFX upscaler.
+pub fn enable_host_fsr_framegen(dir: &Path) -> bool {
+    fsr::asked_from_env() && (fsr::loaded() || fsr::init(dir))
+}
+
+/// Prepares the AMD FSR 4 presentation path after the host upscaler has been validated.
 pub fn enable_host_fsr4(dir: &Path) -> bool {
-    fsr::ml_requested() && fsr::init(dir)
+    fsr::ml_requested() && enable_host_fsr_framegen(dir)
 }
 
 pub fn serving() -> bool {

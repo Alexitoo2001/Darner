@@ -1,6 +1,6 @@
-# Fetches the AMD files FSR 3 frame generation needs (about 30 MB) from AMD's own GitHub (the FidelityFX SDK,
+# Fetches AMD's signed FidelityFX upscaler and frame-generation DLLs from AMD's own GitHub (the FidelityFX SDK,
 # GPUOpen-LibrariesAndSDKs/FidelityFX-SDK) into a fidelityfx folder: by default amd-sdk\FidelityFX\bin here
-# (git-ignored), where scripts\play-nvidia.ps1 looks for them; `darner get-fsr` names one under
+# (git-ignored), where scripts\play-nvidia.ps1 looks for them; the PC upscaler is needed for AMD-only FSR; `darner get-fsr` names one under
 # %LOCALAPPDATA%\darner. They are AMD's, under AMD's licence (saved beside them: read it); this repository does
 # not carry them, so each person gets them from AMD directly. Each file is checked against the SHA-256 of the
 # copy this fork was tested with, and the game loads them only with AMD's valid signature.
@@ -12,10 +12,11 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $bin = if ($To) { $To } else { Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..')).Path 'amd-sdk\FidelityFX\bin' }
 $base = "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/$Tag/Kits/FidelityFX"
-# What the game loads, and the SHA-256 of the copies tested (FidelityFX SDK v2.4.0).
+# The two frame-generation DLLs are pinned to tested hashes. The PC upscaler is verified by its AMD Authenticode signature.
 $files = [ordered]@{
     'amd_fidelityfx_loader_dx12.dll'          = 'E2191D3C0828BE45EB8AFFD4E3EC0378F2293ADC345B772A7170EDCF3B021ECB'
     'amd_fidelityfx_framegeneration_dx12.dll' = 'E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6'
+    'amd_fidelityfx_upscaler_dx12.dll'        = 'SIGNATURE'
 }
 
 function Get-File([string]$Url, [string]$To) {
@@ -30,21 +31,38 @@ function Get-File([string]$Url, [string]$To) {
     $part
 }
 
-Write-Host "AMD FSR 3 frame generation (FidelityFX SDK $Tag), from github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK (about 30 MB):"
+Write-Host "AMD FidelityFX upscaling and frame generation (SDK $Tag), from github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK:"
 New-Item -ItemType Directory -Force $bin | Out-Null
 foreach ($name in $files.Keys) {
     $to = Join-Path $bin $name
-    if ((Test-Path $to) -and (Get-FileHash $to -Algorithm SHA256).Hash -eq $files[$name]) {
-        Write-Host "  $name already there"
-        continue
+    if ($files[$name] -eq 'SIGNATURE') {
+        if (Test-Path $to) {
+            $signature = Get-AuthenticodeSignature -FilePath $to
+            if ($signature.Status -eq 'Valid') {
+                Write-Host "  $name already there (AMD signature valid)"
+                continue
+            }
+        }
+        $part = Get-File "$base/signedbin/$name" $to
+        Move-Item $part $to -Force
+        $signature = Get-AuthenticodeSignature -FilePath $to
+        if ($signature.Status -ne 'Valid') {
+            Remove-Item $to -Force -ErrorAction SilentlyContinue
+            throw "$name does not have a valid Authenticode signature ($($signature.Status)); not kept"
+        }
+    } else {
+        if ((Test-Path $to) -and (Get-FileHash $to -Algorithm SHA256).Hash -eq $files[$name]) {
+            Write-Host "  $name already there"
+            continue
+        }
+        $part = Get-File "$base/signedbin/$name" $to
+        $hash = (Get-FileHash $part -Algorithm SHA256).Hash
+        if ($hash -ne $files[$name]) {
+            Remove-Item $part -Force
+            throw "$name is not the file this build was tested with (SHA-256 $hash); not kept"
+        }
+        Move-Item $part $to -Force
     }
-    $part = Get-File "$base/signedbin/$name" $to
-    $hash = (Get-FileHash $part -Algorithm SHA256).Hash
-    if ($hash -ne $files[$name]) {
-        Remove-Item $part -Force
-        throw "$name is not the file this build was tested with (SHA-256 $hash); not kept"
-    }
-    Move-Item $part $to -Force
     $len = (Get-Item $to).Length
     Write-Host ("  {0}  {1}" -f $name, $(if ($len -ge 1MB) { '{0:N1} MB' -f ($len / 1MB) } else { '{0:N0} KB' -f ($len / 1KB) }))
 }
